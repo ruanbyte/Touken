@@ -388,6 +388,7 @@ struct DetectionDestination:View {
                     .accessibilityAddTraits(.isHeader).accessibilityFocused($readingTitle)
                     .onAppear {if NSWorkspace.shared.isVoiceOverEnabled {readingTitle=true}}
                 Spacer(minLength:4)
+                if model.connected && !model.sidebarVisible {UpdateShortcut(updates:.shared)}
                 if !model.connected || model.activeReturn?.origin.page == .activity {
                     Button(model.connected ? L("返回记录","Back to Records"):L("返回设置","Back to Setup")) {
                         model.leaveDetection()
@@ -546,6 +547,7 @@ struct DashboardHeading:View {
     let model:Model
     let query:PreviewQuery?
     @Binding var findRequested:Bool
+    var updates:SoftwareUpdates = .shared
     @State private var calendarOpen = false
     @AccessibilityFocusState(for:.voiceOver) private var readingTitle:Bool
     var ui:PreviewUI {model.ui}
@@ -706,7 +708,10 @@ struct DashboardHeading:View {
             if !compact {
                 Button {MenuController.shared.toggle()} label:{Image(systemName:"menubar.rectangle").frame(width:31,height:31)}
                     .help(L("菜单栏面板  ⇧⌘B","Menu bar panel  ⇧⌘B")).accessibilityLabel(L("菜单栏面板","Menu bar panel"))
-                if !model.sidebarVisible {PreviewAppearanceButton(ui:ui)}
+            }
+            if !model.sidebarVisible {
+                UpdateShortcut(updates:updates)
+                if !compact {PreviewAppearanceButton(ui:ui)}
             }
         }.padding(.horizontal,4).font(.system(size:16)).frame(height:36).previewGlassGroup()
     }
@@ -799,6 +804,21 @@ extension Model {
     @MainActor var shouldDelayUpdate:Bool {
         exitProtection != nil || loading || ui.gitInspection.busy || NSApp?.modalWindow != nil
     }
+
+    // AppKit rejects the updater's Quit AppleEvent while a sheet is attached.
+    // Wait through SwiftUI's dismissal animation, and never discard an editor.
+    @MainActor func waitForUpdateRestart()->Bool {
+        guard !shouldDelayUpdate else {return true}
+        if settings {
+            leaveSettings(.close)
+            return true
+        }
+        if showingUpdatePanel {
+            showingUpdatePanel=false
+            return true
+        }
+        return NSApp?.windows.contains(where: {$0.attachedSheet != nil}) == true
+    }
 }
 
 @MainActor final class ToukenAppDelegate:NSObject,NSApplicationDelegate {
@@ -874,8 +894,12 @@ struct PreviewApp:App {
                     #else
                     model.restore()
                     if model.connected {model.accounts.start()}
-                    SoftwareUpdates.shared.start { [weak model = model] in
-                        model?.shouldDelayUpdate ?? false
+                    SoftwareUpdates.shared.start(hasShortcut:{ [weak model = model] in
+                        model?.needsUpdatePanel == false && NSApp.windows.contains {
+                            $0.isVisible && !$0.isMiniaturized && $0.frameAutosaveName=="TokenPreviewOverview"
+                        }
+                    }) { [weak model = model] in
+                        model?.waitForUpdateRestart() ?? false
                     }
                     NSApp.activate()
                     #endif
@@ -891,10 +915,10 @@ struct PreviewApp:App {
                 if SoftwareUpdates.shared.available {
                     Button(L("检查更新…","Check for Updates…")){
                         MenuController.shared.showMain { source in
-                            source.presentUpdates()
+                            if SoftwareUpdates.shared.updateVersion==nil {source.presentUpdates()}
                             SoftwareUpdates.shared.check()
                         }
-                    }.disabled(MenuController.shared.navigationLocked(model) || !SoftwareUpdates.shared.canCheck || SoftwareUpdates.shared.locked)
+                    }.disabled(MenuController.shared.navigationLocked(model) || !SoftwareUpdates.shared.canOpen)
                 } else if !model.needsUpdatePanel {
                     Button(L("软件更新…","Software Update…")){MenuController.shared.showSettings(.updates)}
                         .disabled(MenuController.shared.navigationLocked(model))

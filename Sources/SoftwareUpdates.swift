@@ -60,12 +60,18 @@ struct UpdateSource {
     @ObservationIgnored private let source:UpdateSource?
     @ObservationIgnored private let published:Bool
     @ObservationIgnored private var shouldWait:()->Bool = {false}
+    @ObservationIgnored private var hasShortcut:()->Bool = {true}
     @ObservationIgnored private var started=false
     private(set) var available=false
     private(set) var canCheck=false
     private(set) var busy=false
     private(set) var waiting=false
     private(set) var queuedVersion:String?
+    private(set) var offeredVersion:String?
+    var updateVersion:String? {offeredVersion ?? queuedVersion}
+    // A scheduled offer is still an active Sparkle session. It can be
+    // brought to the front even while changing preferences is unsafe.
+    var canOpen:Bool {available && canCheck && !waiting && (!busy || updateVersion != nil)}
     var locked:Bool {busy || waiting || queuedVersion != nil}
     private(set) var lastCheck:Date?
     private(set) var failure:String?
@@ -92,8 +98,10 @@ struct UpdateSource {
         } else {
             selected=published && source != nil && info["ToukenUpdateTrack"] as? String == "beta" ? .beta:.stable
         }
-        checks=defaults.bool(forKey:"SUEnableAutomaticChecks")
-        downloads=defaults.bool(forKey:"SUAutomaticallyUpdate") && defaults.bool(forKey:"SUEnableAutomaticChecks")
+        let initialChecks = defaults.object(forKey:"SUEnableAutomaticChecks") as? Bool
+            ?? (published && source != nil && info["SUEnableAutomaticChecks"] as? Bool == true)
+        checks=initialChecks
+        downloads=initialChecks && defaults.bool(forKey:"SUAutomaticallyUpdate")
         super.init()
     }
 
@@ -136,14 +144,18 @@ struct UpdateSource {
 
     #if FIRST_RUN_TEST && !TOUKEN_SPARKLE
     // Exercise the actual preference bindings on an isolated, offline UI fixture.
-    func showOfflineTestControls() {
+    private(set) var testOpens=0
+    func showOfflineTestControls(offer:String?=nil) {
         precondition(source == nil && !started && defaults !== UserDefaults.standard)
         available=true
         canCheck=true
+        busy=offer != nil
+        offeredVersion=offer
     }
     #endif
 
-    func start(whileBusy:@escaping ()->Bool) {
+    func start(hasShortcut:@escaping ()->Bool = {true},whileBusy:@escaping ()->Bool) {
+        self.hasShortcut=hasShortcut
         shouldWait=whileBusy
         guard !started else {return}
         started=true
@@ -169,11 +181,13 @@ struct UpdateSource {
     }
 
     func check() {
+        guard canOpen else {return}
         #if TOUKEN_SPARKLE
-        guard available,canCheck,!locked else {return}
         failure=nil
         checkResult=nil
         updater.checkForUpdates()
+        #elseif FIRST_RUN_TEST
+        testOpens+=1
         #endif
     }
 
@@ -190,7 +204,7 @@ struct UpdateSource {
     }
 
     #if TOUKEN_SPARKLE
-    @ObservationIgnored lazy var driver=UpdateDriver(hostBundle:.main,delegate:nil)
+    @ObservationIgnored lazy var driver=UpdateDriver(hostBundle:.main,delegate:self)
     @ObservationIgnored private lazy var updater=SPUUpdater(hostBundle:.main,applicationBundle:.main,
         userDriver:driver,delegate:self)
     @ObservationIgnored private var subscriptions=Set<AnyCancellable>()
@@ -215,6 +229,22 @@ struct UpdateSource {
             (issue.domain==SUSparkleErrorDomain && [1000,1002,1004,2001].contains(issue.code))) {
             acknowledgement()
         } else {super.showUpdaterError(error,acknowledgement:acknowledgement)}
+    }
+}
+
+extension SoftwareUpdates:@MainActor SPUStandardUserDriverDelegate {
+    var supportsGentleScheduledUpdateReminders:Bool {true}
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update:SUAppcastItem,andInImmediateFocus immediateFocus:Bool)->Bool {
+        // Keep Sparkle's own reminder when the dashboard cannot show the offer.
+        update.isCriticalUpdate || !hasShortcut()
+    }
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate:Bool,forUpdate update:SUAppcastItem,state:SPUUserUpdateState) {
+        guard !state.userInitiated, channel.accepts(update.channel),
+              source?.accepts(package:update.fileURL,version:update.versionString)==true else {return}
+        offeredVersion=update.displayVersionString
+    }
+    func standardUserDriverWillFinishUpdateSession() {
+        offeredVersion=nil
     }
 }
 
@@ -261,9 +291,11 @@ extension SoftwareUpdates:SPUUpdaterDelegate {
     }
     func updater(_ updater:SPUUpdater,didFinishUpdateCycleFor updateCheck:SPUUpdateCheck,error:Error?) {
         defer {driver.loadedThisCycle=false;driver.foundInstalledBuild=false}
+        offeredVersion=nil
         checkResult=nil
         failure=nil
         guard let issue=error as NSError? else {return}
+        queuedVersion=nil
         if issue.domain == SUSparkleErrorDomain {
             if [4007,4008].contains(issue.code) {return}
             if issue.code==1001, driver.loadedThisCycle {

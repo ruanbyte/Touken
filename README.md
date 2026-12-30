@@ -25,7 +25,7 @@
 2. Choose the tools you use and select **Local Usage Only**. You can start without signing in. Run a task in one of those tools, then open Touken from the menu bar.
 3. Want reset times too? Open **Settings → Tools & Accounts** and connect a supported provider. You can keep tracking local usage without enabling online checks.
 
-Choose **Touken → Check for Updates** to install a new release. Daily checks and automatic installation are opt-in under **Settings → Software Update**.
+Touken checks for updates daily by default. When a new version is available, click the arrow next to the appearance switch to review and install it. You can also choose **Touken → Check for Updates**. Manage checks and opt in to automatic installation under **Settings → Software Update**.
 
 ## Floating Quota Bar
 

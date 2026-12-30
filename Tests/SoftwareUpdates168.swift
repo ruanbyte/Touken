@@ -58,7 +58,22 @@ import Sparkle
             service.channel=UpdateChannel(rawValue:CommandLine.arguments[2])!
         }
         try updater.start()
-        precondition(!updater.automaticallyChecksForUpdates && !updater.automaticallyDownloadsUpdates)
+        precondition(updater.automaticallyChecksForUpdates && !updater.automaticallyDownloadsUpdates)
+        if CommandLine.arguments[3]=="scheduled" {
+            updater.checkForUpdatesInBackground()
+            let until=Date().addingTimeInterval(6)
+            while service.updateVersion == nil && !finished && Date()<until {
+                RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+            }
+            precondition(service.offeredVersion != nil && selected=="168.0.45")
+            precondition(updater.sessionInProgress && updater.canCheckForUpdates)
+            precondition(!NSApp.windows.contains(where:\.isVisible))
+            updater.checkForUpdates()
+            RunLoop.main.run(until:Date().addingTimeInterval(0.5))
+            precondition(NSApp.windows.contains(where:\.isVisible))
+            print("PASS scheduled update is quiet until opened, including during a Sparkle session")
+            return
+        }
         if install {
             updater.automaticallyChecksForUpdates=true
             updater.automaticallyDownloadsUpdates=true
@@ -119,9 +134,11 @@ import Sparkle
             dormant.check()
             precondition(!dormant.available && !dormant.canCheck && dormant.lastCheck==nil && dormant.failure==nil)
             dormant.automatic=false
+            precondition(!SoftwareUpdates(defaults:.standard).automatic)
+            UserDefaults.standard.removeObject(forKey:"SUEnableAutomaticChecks")
             let service=SoftwareUpdates.shared
             service.start {false}
-            precondition(service.available && service.canCheck && !service.automatic && !service.installsAutomatically)
+            precondition(service.available && service.canCheck && service.automatic && !service.installsAutomatically)
             precondition(service.channel.rawValue==Bundle.main.object(forInfoDictionaryKey:"ToukenUpdateTrack") as? String)
             precondition(UserDefaults.standard.string(forKey:"ToukenUpdateChannel")==service.channel.rawValue)
             // Installing a newer release from the other track must not alter the user's subscription.
@@ -186,6 +203,12 @@ import Sparkle
         betaInfo["ToukenFeedPublished"]=true
         var stableInfo=betaInfo
         stableInfo["ToukenUpdateTrack"]="stable"
+        stableInfo["SUEnableAutomaticChecks"]=true
+        prefs.removeObject(forKey:"SUEnableAutomaticChecks")
+        let fresh=SoftwareUpdates(defaults:prefs,info:stableInfo)
+        precondition(fresh.automatic && !fresh.installsAutomatically && fresh.updateVersion==nil)
+        fresh.automatic=false
+        precondition(!SoftwareUpdates(defaults:prefs,info:stableInfo).automatic)
         precondition(SoftwareUpdates(defaults:prefs,info:betaInfo).channel == .stable)
         prefs.removeObject(forKey:"ToukenUpdateChannel")
         precondition(SoftwareUpdates(defaults:prefs,info:stableInfo).channel == .stable)

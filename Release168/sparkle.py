@@ -40,7 +40,7 @@ def config(path):
                           SUPublicEDKey=key, SURequireSignedFeed=True, SURequireFeedBundleIdentifier=True,
                           SUSignedFeedFailureExpirationInterval=0, SUAllowsKeyRotationBeforeExtraction=False,
                           SUVerifyUpdateBeforeExtraction=True, SUAllowsPackageUpdates=False,
-                          SUEnableSystemProfiling=False, SUEnableAutomaticChecks=False,
+                          SUEnableSystemProfiling=False, SUEnableAutomaticChecks=live,
                           SUAutomaticallyUpdate=False, SUAllowsAutomaticUpdates=True, SUScheduledCheckInterval=86400)
 
 

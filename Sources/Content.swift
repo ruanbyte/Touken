@@ -76,9 +76,28 @@ extension Model {
     }
 }
 
+struct UpdateShortcut:View {
+    let updates:SoftwareUpdates
+    var body:some View {
+        if let version=updates.updateVersion {
+            let title=L("更新 Touken 至 ","Update Touken to ")+version
+            Button {updates.check()} label:{
+                Image(systemName:"arrow.down.circle.fill")
+                    .font(.system(size:19,weight:.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width:30,height:30).contentShape(Rectangle())
+            }.buttonStyle(PreviewHover(pill:true))
+             .help(title).accessibilityLabel(title)
+             .preferenceIdentifier("sidebar.update")
+             .disabled(!updates.canOpen)
+        }
+    }
+}
+
 struct DashboardSidebar:View {
     let model:Model
     let result:PreviewQuery?
+    var updates:SoftwareUpdates = .shared
     var ui:PreviewUI {model.ui}
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var compact = false
@@ -230,6 +249,7 @@ struct DashboardSidebar:View {
                         Spacer()
                     }.padding(.horizontal,10).frame(height:34)
                 }.buttonStyle(PreviewHover()).accessibilityLabel(L("设置","Settings"))
+                UpdateShortcut(updates:updates)
                 PreviewAppearanceButton(ui:ui)
             }.frame(height:48).padding(.trailing,4)
         }.padding(.horizontal,10).padding(.bottom,5).frame(width:PreviewContour.width)

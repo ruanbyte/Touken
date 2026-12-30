@@ -383,8 +383,11 @@ private struct UpdatePreferences:View {
                 }
                 Spacer()
                 if updates.available {
-                    Button {updates.check()} label:{Text(UpdatePresentation.checkTitle(failed:updates.failure != nil)).foregroundStyle(Color.previewInk)}
-                        .buttonStyle(PreviewAction()).fixedSize().disabled(locked || !updates.canCheck)
+                    Button {updates.check()} label:{
+                        Text(updates.updateVersion != nil ? L("查看更新…","View Update…"):UpdatePresentation.checkTitle(failed:updates.failure != nil))
+                            .foregroundStyle(Color.previewInk)
+                    }
+                        .buttonStyle(PreviewAction()).fixedSize().disabled(!updates.canOpen)
                         .preferenceIdentifier("updates.check")
                 }
             }
@@ -416,9 +419,11 @@ private struct UpdatePreferences:View {
 
     @ViewBuilder private var status:some View {
         if updates.waiting {
-            Text(L("请先完成或结束当前检测、登录或编辑。操作结束后 Touken 会重启并安装更新。","Finish or cancel any test, sign-in, or edits. Touken will restart and install the update when your work is done."))
+            Text(L("正在等待重启。请完成当前操作并关闭其他对话框。","Waiting to restart. Finish your work and close any open dialogs."))
         } else if let queued=updates.queuedVersion {
             Text(L("已下载 \(queued)，将在退出 Touken 时安装。","Version \(queued) is ready. It will install when you quit Touken."))
+        } else if let version=updates.offeredVersion {
+            Text(L("新版本 \(version) 可用。","Version \(version) is available."))
         } else if updates.busy {
             HStack {
                 ProgressView().controlSize(.small).accessibilityHidden(true)

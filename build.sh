@@ -154,8 +154,8 @@ cat > "$app/Contents/Info.plist" <<END
 <key>CFBundleDisplayName</key><string>$name</string>
 <key>CFBundleIconFile</key><string>Touken.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>168.0.83</string>
+<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleVersion</key><string>168.0.84</string>
 <key>TokenPreviewChannel</key><string>$channel</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>

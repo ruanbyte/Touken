@@ -208,9 +208,12 @@ class UpdateFeed(unittest.TestCase):
         pack = runpy.run_path(str(SCRIPT.with_name('sparkle.py')))
         _, info = pack['config'](cfg)
         self.assertIs(info['ToukenFeedPublished'], False)
+        self.assertFalse(info['SUEnableAutomaticChecks'])
         cfg.write_bytes(plistlib.dumps(dict(plistlib.loads(cfg.read_bytes()), FeedPublished=True)))
         _, info = pack['config'](cfg)
         self.assertIs(info['ToukenFeedPublished'], True)
+        self.assertTrue(info['SUEnableAutomaticChecks'])
+        self.assertFalse(info['SUAutomaticallyUpdate'])
         signed_app = os.environ.get('TOUKEN_TEST_SIGNED_APP')
         sign_flags = ['-s', '-']
         rpath = framework
@@ -314,6 +317,7 @@ class UpdateFeed(unittest.TestCase):
                 for url in [base+'/missing.xml', base+'/offline.xml']:
                     subprocess.run([binary,url,'stable','retry',base+'/current.xml'],check=True,timeout=17,cwd=self.work)
                 subprocess.run([binary,base+'/empty.xml','stable','empty'],check=True,timeout=17,cwd=self.work)
+                subprocess.run([binary,base+'/appcast.xml','stable','scheduled'],check=True,timeout=17,cwd=self.work)
                 # Probe first-run behavior without setting the user's channel.
                 for track, expected in [('beta','168.0.46'),('stable','168.0.45')]:
                     installed = dict(info, ToukenUpdateTrack=track, TokenPreviewChannel=track.title())
