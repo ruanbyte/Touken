@@ -1,0 +1,56 @@
+[
+  {
+    "decision": "partial",
+    "results": [
+      {
+        "display_name": "claude-haiku-4.5",
+        "probability": null
+      },
+      {
+        "display_name": "deepseek-v3.2",
+        "probability": null
+      },
+      {
+        "display_name": "deepseek-v4-flash",
+        "probability": null
+      }
+    ],
+    "probability_status": "unavailable"
+  },
+  {
+    "decision": "partial",
+    "results": [
+      {
+        "display_name": "claude-haiku-4.5",
+        "probability": null
+      },
+      {
+        "display_name": "seed-2.1-turbo",
+        "probability": null
+      },
+      {
+        "display_name": "seed-2.0-lite",
+        "probability": null
+      }
+    ],
+    "probability_status": "unavailable"
+  },
+  {
+    "decision": "scored",
+    "results": [
+      {
+        "display_name": "claude-haiku-4.5",
+        "probability": 0.999999999426576
+      },
+      {
+        "display_name": "seed-2.1-turbo",
+        "probability": 6.579432340723519e-11
+      },
+      {
+        "display_name": "deepseek-v3.2",
+        "probability": 6.087347551960099e-11
+      }
+    ],
+    "probability_status": "reference_calibrated"
+  }
+]

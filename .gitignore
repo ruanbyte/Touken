@@ -1,0 +1,16 @@
+.build/
+.DS_Store
+*.zip
+*.app/
+*.tphistory
+*.sqlite*
+*.jsonl*
+__pycache__/
+.env
+.env.*
+*.tpinvite
+*.plist
+*.p12
+*.key
+*.pem
+node_modules/
