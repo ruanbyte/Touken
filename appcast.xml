@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Touken</title>
+    <sparkle:bundleIdentifier>local.interaction.tokenpreview.live</sparkle:bundleIdentifier>
+    <item>
+      <title>Touken 0.1.0 · Stable (168.0.83)</title>
+      <sparkle:version>168.0.83</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">Track local usage, pin the floating quota bar, and compare model responses on your Mac. 支持本机用量统计、悬浮额度栏、会话分析和模型检测。新增双语上手指南与应用截图。
+
+Apple silicon · macOS 26+ · Developer ID · Apple notarized
+
+Open Touken-168.0.83-macOS-arm64.dmg or unzip Touken-168.0.83-macOS-arm64.zip. Drag Touken into Applications. Quit Touken before replacing it. For future updates, choose Touken → Check for Updates.
+
+打开 DMG 或解压应用 ZIP，将 Touken 拖入「应用程序」。覆盖前请退出旧版。后续可在「Touken → 检查更新」中升级。
+
+Touken is an independent project. Third-party names and logos identify compatible tools and belong to their respective owners. No affiliation or endorsement is implied. See marks/NOTICE.md.
+
+Touken 独立开发。第三方名称及图标归各自权利人所有，仅用于识别兼容工具，不代表官方合作或背书。详见 marks/NOTICE.md。</description>
+      <enclosure url="https://github.com/ruanbyte/Touken/releases/download/v0.1.0/Touken-168.0.83-macOS-arm64.zip" length="13526359" type="application/octet-stream" sparkle:edSignature="8COEHTRaqwVXr+10Ol2nsXYfQLMFhUeK/ThWU7Kjp+yC7PRk0JC6/eR/NoiBMKsoigrnS6iciZ7oQhtK7u1BAA=="></enclosure>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: ZypwEXMbRxP/Q61RAE834TIq/a3lyHBTaq5SNuD+2Z8lDQu10mUDeIMtZLlWWyafLMgAIaY7rLyEAy/hHxnnCQ==
+length: 2125
+-->
