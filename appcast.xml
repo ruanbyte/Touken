@@ -5,25 +5,25 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Touken</title>
     <sparkle:bundleIdentifier>local.interaction.tokenpreview.live</sparkle:bundleIdentifier>
     <item>
-      <title>Touken 0.1.1 · Stable (168.0.84)</title>
-      <sparkle:version>168.0.84</sparkle:version>
-      <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+      <title>Touken 0.1.2 · Stable (168.0.86)</title>
+      <sparkle:version>168.0.86</sparkle:version>
+      <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text">Touken now checks for updates daily by default and shows a download arrow next to the appearance switch. Automatic installation stays off by default. Fixed a restart issue when Settings was open. · 默认每天检查更新，有新版本时在明暗切换旁显示下载箭头。自动安装仍默认关闭。修复了设置窗口打开时更新卡在重启前的问题。
+      <description sparkle:format="plain-text">降低 Codex 持续输出时的 CPU 占用，减少重复处理历史记录和恢复索引的开销。保留实时用量更新，并加强恢复索引补写前的校验。 Touken now uses less CPU while Codex is running. Usage still updates in real time, and Touken checks for newer history before saving its recovery index.
 
 Apple silicon · macOS 26+ · Developer ID · Apple notarized
 
-Open Touken-168.0.84-macOS-arm64.dmg or unzip Touken-168.0.84-macOS-arm64.zip. Drag Touken into Applications. Quit Touken before replacing it. For future updates, choose Touken → Check for Updates.
+Open Touken-168.0.86-macOS-arm64.dmg or unzip Touken-168.0.86-macOS-arm64.zip. Drag Touken into Applications. Quit Touken before replacing it. For future updates, choose Touken → Check for Updates.
 
 打开 DMG 或解压应用 ZIP，将 Touken 拖入「应用程序」。覆盖前请退出旧版。后续可在「Touken → 检查更新」中升级。
 
 Touken is an independent project. Third-party names and logos identify compatible tools and belong to their respective owners. No affiliation or endorsement is implied. See marks/NOTICE.md.
 
 Touken 独立开发。第三方名称及图标归各自权利人所有，仅用于识别兼容工具，不代表官方合作或背书。详见 marks/NOTICE.md。</description>
-      <enclosure url="https://github.com/ruanbyte/Touken/releases/download/v0.1.1/Touken-168.0.84-macOS-arm64.zip" length="13535948" type="application/octet-stream" sparkle:edSignature="PiTG9BBC7mO/tYb2SVJX9QSvSKmXrJ4zDbOOxrJ8umfzX3WriNUr/KhdCqkEWgpRPxyjY0+Jxwz5QqwXog83CQ=="></enclosure>
+      <enclosure url="https://github.com/ruanbyte/Touken/releases/download/v0.1.2/Touken-168.0.86-macOS-arm64.zip" length="13554332" type="application/octet-stream" sparkle:edSignature="DOnWnasncwdnpxFC81wrktVN9+dM3QpzY7LaBrUYSETXzACt/GbXPQ400Wr3UBArLEyNQTg0CFqEa/42StUcBA=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: fHJO+/R2/8U9nzJm4fFT7k4pOVIz8tmDr0rq8Re1yMNZLNiNaQCf6rzn3BGapPwv/0vPHCHcPfO1Y8x5a3UkCg==
-length: 2293
+edSignature: 09jSZiSk5myvlWYigS8Gdssp69r63HobrP7pg2eoOs/SMLMW5g8DTmvfGhSClXlZg+utT/JwYmAlIwiuyud5Bg==
+length: 2244
 -->
