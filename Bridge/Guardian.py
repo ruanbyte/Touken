@@ -185,8 +185,6 @@ for mark, replacement in [
      "                cursor.reviewTurns=member.reviewTurns\n                cursor.witnesses.incomplete = member.incomplete"),
     ("incomplete:c.witnesses.incomplete,measurements:figures)",
      "incomplete:c.witnesses.incomplete,measurements:figures,reviewTurns:c.reviewTurns)"),
-    ("                   priorImage.archiveKey == key,priorImage.archiveDigest",
-     "                   priorImage.format == image.format,priorImage.archiveKey == key,priorImage.archiveDigest"),
 ]:
     source=replace(source,mark,replacement)
 

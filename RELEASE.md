@@ -1,4 +1,4 @@
-# Touken 0.1.1 · Mac
+# Touken 0.1.2 · Mac
 
 首发支持 Apple Silicon 和 macOS 26 及以上版本。GitHub 提供的签名应用支持[应用内更新](#mac-软件更新)。代码及文档遵循 [MIT 许可](LICENSE)。另见[品牌说明](BRAND.md)、[第三方声明](NOTICE.md)和[问题反馈](SECURITY.md)。
 
@@ -15,7 +15,7 @@
 | 命令 | 目标 | 标识与数据 |
 | --- | --- | --- |
 | `./build.sh .build` | Touken Validation.app，Validation 渠道 | local.interaction.tokenpreview.validation，独立验证设置和历史 |
-| `./build.sh .build test` | 独立运行 70 组回归 | 使用合成样本与测试目录 |
+| `./build.sh .build test` | 独立运行 73 组回归 | 使用合成样本与测试目录 |
 | `./build.sh .build rc` | Touken.app，Stable 渠道 | local.interaction.tokenpreview.live，与日用版共用设置和历史 |
 
 RC 输出目录已有同名应用时请指定新目录，避免混入旧资源。构建命令只运行加载自检，不安装、不打开应用窗口，也不读取你的用量历史。默认使用临时签名，不会公证、上传或联网更新。发布者可在独立 RC 构建时设置 TOUKEN_DEVELOPER_ID 为本机 Developer ID Application 证书的 SHA-1 指纹，使用正式签名和 Apple 时间戳，不启用更新服务。使用指定的正式更新配置时会请求 Apple 签名时间戳。应用与源码都包含[内置图标及来源声明](marks/NOTICE.md)。源码构建的签名、渠道和更新配置可能与正式包不同。

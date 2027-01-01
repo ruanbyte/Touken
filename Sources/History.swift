@@ -67,6 +67,7 @@ final class History {
     private let sidecar:URL
     private let provider:Provider
     private(set) var index:HistoryIndex?
+    private var persistedEvidence:Data?
     private(set) var priorGapHealth:Health?
 
     init(base:URL,provider:Provider) throws {
@@ -137,6 +138,7 @@ final class History {
         do {
             try data.write(to:archiveURL,options:.atomic)
             try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:archiveURL.path)
+            persistedEvidence = data
         } catch {
             // Never block the authoritative ledger on an optional acceleration.
         }
@@ -170,7 +172,10 @@ final class History {
             names.restore(saved.labels,for:ledger)
             if saved.updated == ledger.updated, saved.count == ledger.count {
                 index = saved
-                if saved.resume != nil {index?.resume?.archiveEvidence = readEvidence()}
+                if saved.resume != nil {
+                    persistedEvidence = readEvidence()
+                    index?.resume?.archiveEvidence = persistedEvidence
+                }
             }
             else if provider == .codex {
                 // The ledger may have committed just before an interruption.
@@ -183,13 +188,29 @@ final class History {
 
     func commit(_ next:Ledger, merged:Bool, names:DisplayNames, health:Health, fingerprint:String?, quotaExpiry:Date?,resume:PreviewResume?) throws {
         let rules=provider == .codex ? HistoryIndex.currentCodexRules:nil
-        if !merged, let index, index.codexRules == rules, index.health == health, index.fingerprint == fingerprint, index.quotaExpiry == quotaExpiry {return}
-        var latest = HistoryIndex(codexRules:rules,version:HistoryIndex.currentVersion,tool:provider.rawValue,updated:next.updated,count:next.count,
+        if !merged, let index, index.codexRules == rules, index.health == health, index.fingerprint == fingerprint, index.quotaExpiry == quotaExpiry,
+           resume == nil || index.resume != nil {return}
+        let latest = HistoryIndex(codexRules:rules,version:HistoryIndex.currentVersion,tool:provider.rawValue,updated:next.updated,count:next.count,
                                   labels:names.export(for:next),health:health,fingerprint:fingerprint,quotaExpiry:quotaExpiry,resume:resume)
         guard next.hasState || health.gap != nil,latest != index else {
             if merged {try vault.save(next)}
             return
         }
+        try persist(latest,ledger:merged ? next:nil)
+    }
+
+    // Attach only to the exact revision already committed by this writer.
+    // Never rewrite SQLite or advance a manifest during optional maintenance.
+    func checkpoint(_ resume:PreviewResume,manifest:String,ledger:Ledger) throws {
+        guard let pending = index, pending.resume == nil, pending.fingerprint == manifest,
+              pending.updated == ledger.updated, pending.count == ledger.count else {return}
+        var latest = pending
+        latest.resume = resume
+        try persist(latest,ledger:nil,checkpoint:pending)
+    }
+
+    private func persist(_ value:HistoryIndex,ledger:Ledger?,checkpoint:HistoryIndex? = nil) throws {
+        var latest = value
         var persistent = latest
         persistent.resume?.archiveEvidence = nil
         var data = try JSONEncoder().encode(persistent)
@@ -200,8 +221,14 @@ final class History {
         // Never advance SQLite to a revision whose required display metadata
         // this same reader would drop on the next launch.
         guard data.count<=Self.indexByteLimit else {throw LocalError.tooLarge}
-        if merged {try vault.save(next)}
-        if let evidence = latest.resume?.archiveEvidence,evidence != index?.resume?.archiveEvidence {
+        if let checkpoint {
+            // The sidecar or the SQLite revision may have changed while
+            // the worker waited. Verify both before replacing any evidence.
+            _ = try vault.expanded()
+            guard try readIndex() == checkpoint else {return}
+        }
+        if let ledger {try vault.save(ledger)}
+        if let evidence = latest.resume?.archiveEvidence,evidence != persistedEvidence {
             writeEvidence(evidence)
         }
         try data.write(to:sidecar,options:.atomic)

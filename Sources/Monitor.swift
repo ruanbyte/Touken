@@ -303,6 +303,27 @@ final class Reader {
     private let storage:URL?
     private var history:History?
     private var fingerprint:String?
+    private var archiveProof:PreviewArchiveProof?
+    private var resumeDeadline:TimeInterval?
+    private(set) var resumeDue:TimeInterval?
+
+    // Called on the same serial reader as read(), after publishing the frame.
+    func checkpointIfDue(at time:TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard let due = resumeDue, time >= due else {return}
+        resumeDue = nil
+        resumeDeadline = nil
+        guard !Task.isCancelled, let history,let stamp = history.index?.fingerprint,
+              let scanner = roots.values.first?.scanner, scanner.previewFingerprint == stamp else {return}
+        do {
+            if let resume = try scanner.previewResume(manifest:stamp,ledger:book,proof:&archiveProof) {
+                try Task.checkCancellation()
+                try history.checkpoint(resume,manifest:stamp,ledger:book)
+            }
+        } catch {
+            // Display metadata and ledger are already durable. A future
+            // change schedules a fresh attempt, never a stale cache retry.
+        }
+    }
     private var verified = false
     private var previousHealth = Health()
     private var visibleSessions:Set<String>?
@@ -343,6 +364,9 @@ final class Reader {
 
     func failed(_ error:Error,prior:Reading? = nil) -> Reading {
         history = nil
+        archiveProof = nil
+        resumeDue = nil
+        resumeDeadline = nil
         roots.removeAll()
         activeLogs=[]
         visibleSessions=nil
@@ -520,7 +544,7 @@ final class Reader {
                 }
                 if let fingerprint, let saved = history?.index, let cache = saved.resume {
                     do {
-                        try root.scanner.previewSeed(cache,manifest:fingerprint,ledger:nextBook,url:url,
+                        try root.scanner.previewSeed(cache,proof:&archiveProof,manifest:fingerprint,ledger:nextBook,url:url,
                             provider:provider,archive:archive,quotaExpiry:saved.quotaExpiry,sample:&sample,bytes:&bytesRead)
                     } catch is CancellationError {throw CancellationError()}
                     catch {root.scanner = FolderScanner(); sample = nil}
@@ -675,10 +699,21 @@ final class Reader {
             if !present || !h.issues.isDisjoint(with:["capacity","inaccessible","unfinished","retained","appending"]) {stamp = nil}
             var resume:PreviewResume?
             if reused {resume = history.index?.resume}
-            else if let stamp,let scanner = roots.values.first?.scanner {
-                do {resume = try scanner.previewResume(manifest:stamp,ledger:nextBook,prior:history.index?.resume)}
-                catch is CancellationError {throw CancellationError()}
-                catch {resume = nil}
+            else if provider == .codex, verified, !force, stamp != nil {
+                // Skip both image construction and its base64 JSON embedding.
+                // A crash here leaves a current display index without a seed.
+                let tick = ProcessInfo.processInfo.systemUptime
+                let deadline = resumeDeadline ?? (tick + 120)
+                resumeDeadline = deadline
+                resumeDue = min(tick + 15,deadline)
+            } else {
+                resumeDue = nil
+                if let stamp,let scanner = roots.values.first?.scanner {
+                    resumeDeadline = nil
+                    do {resume = try scanner.previewResume(manifest:stamp,ledger:nextBook,proof:&archiveProof)}
+                    catch is CancellationError {throw CancellationError()}
+                    catch {resume = nil}
+                }
             }
             try history.commit(nextBook,merged:merged,names:catalog,health:h,fingerprint:stamp,
                                quotaExpiry:sample?.report?.fileDate?.addingTimeInterval(300),resume:resume)
@@ -827,6 +862,7 @@ final class Feed {
             if let reading = pausedReading(reader) { readings.append(reading); continue }
             do {
                 let result = try autoreleasepool { try reader.read(now:now,force:force) }
+                reader.checkpointIfDue()
                 readings.append(result.reading)
                 changed = changed || result.changed
             } catch is CancellationError {throw CancellationError()}

@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import CoreServices
+import AppKit
 import UsageCore
 
 enum RefreshPolicy:String,CaseIterable {
@@ -364,7 +365,25 @@ final class LiveSources {
                                        paths:roots.map{home.appendingPathComponent($0).path})
             reader.trackOpenLogs = !roots.isEmpty && (provider == .codex || provider == .claude)
             let changes=reader.trackOpenLogs ? OpenLogChanges(channel):nil
-            defer {withExtendedLifetime(channel) {}}
+            // The timer only wakes the existing serial worker. Never run
+            // a second scanner or writer against a live ledger.
+            var maintenance:Task<Void,Never>?
+            let finished = DispatchSemaphore(value:0)
+            var exitObserver:NSObjectProtocol?
+            if provider == .codex && policy == .smart {
+                exitObserver = NotificationCenter.default.addObserver(
+                    forName:NSApplication.willTerminateNotification,object:nil,queue:nil
+                ) { [finish = channel.finishUpdates] _ in
+                    finish()
+                    _ = finished.wait(timeout:.now()+1.5)
+                }
+            }
+            defer {
+                maintenance?.cancel()
+                finished.signal()
+                if let exitObserver {NotificationCenter.default.removeObserver(exitObserver)}
+                withExtendedLifetime(channel) {}
+            }
             for await _ in channel.updates {
                 if Task.isCancelled {break}
                 await intercept?(i)
@@ -386,7 +405,17 @@ final class LiveSources {
                 self?.enqueue(SourceUpdate(epoch:epoch,index:i,reading:value,changed:changed,checked:Date(),forced:forced))
                 if policy == .manual {break}
                 forced = false
+                maintenance?.cancel()
+                reader.checkpointIfDue(at:policy == .smart ? ProcessInfo.processInfo.systemUptime : .infinity)
+                if let due = reader.resumeDue {
+                    maintenance = Task { [weak channel] in
+                        let delay = max(0,due - ProcessInfo.processInfo.systemUptime)
+                        do {try await Task.sleep(for:.seconds(delay))} catch {return}
+                        if !Task.isCancelled {channel?.logChanged()}
+                    }
+                }
             }
+            if !Task.isCancelled {reader.checkpointIfDue(at:.infinity)}
         }
     }
     @discardableResult func configure(_ selection:RefreshPolicy) -> Set<Int> {

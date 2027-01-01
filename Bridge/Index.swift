@@ -327,6 +327,14 @@ private extension CodexWitnesses {
 // A digest names a specific version of a file, never a path to open.
 // Modern Codex families are indivisible. The original headers come from
 // this scan, while every response and its owner must still be in the vault.
+// Created only from our own encoding or a validated seed. Keep these
+// immutable bytes tied to their archive stamp even between checkpoints.
+public struct PreviewArchiveProof {
+    fileprivate let key:String
+    fileprivate let digest:Data
+    fileprivate let bytes:Data
+}
+
 public struct PreviewResume:Codable,Equatable {
     fileprivate struct File:Codable {
         let stamp:String
@@ -475,7 +483,7 @@ private extension FolderState {
 }
 
 extension FolderScanner {
-    public func previewResume(manifest:String,ledger:Ledger,prior:PreviewResume? = nil) throws -> PreviewResume? {
+    public func previewResume(manifest:String,ledger:Ledger,proof:inout PreviewArchiveProof?) throws -> PreviewResume? {
         guard let provider = previous.provider, provider == .codex || provider == .claude,
               previous.idlePartial != nil, !previous.indexLimited, ledger.conflictedCount == 0 else {return nil}
         var groups = [String:[PreviewResume.File]](), blocked = Set<String>()
@@ -525,11 +533,8 @@ extension FolderScanner {
             }
             if !archives.isEmpty {
                 let key = Self.previewDigest(archives)
-                if let prior,let bytes = prior.archiveEvidence,
-                   let priorImage = try? PropertyListDecoder().decode(PreviewResume.Image.self,from:prior.data),
-                   priorImage.archiveKey == key,priorImage.archiveDigest == Data(SHA256.hash(data:bytes)) {
-                    evidence = bytes
-                } else {
+                if proof?.key != key {
+                    proof = nil
                     var roots = [LegacyRoot]()
                     for file in archives {
                         try Task.checkCancellation()
@@ -540,14 +545,15 @@ extension FolderScanner {
                     }
                     if !roots.isEmpty {
                         let bytes = try encoder.encode(roots)
-                        if bytes.count <= 6 * 1024 * 1024 {evidence = bytes}
+                        if bytes.count <= 6 * 1024 * 1024 {
+                            proof = PreviewArchiveProof(key:key,digest:Data(SHA256.hash(data:bytes)),bytes:bytes)
+                        }
                     }
                 }
-                if let evidence {
-                    image.archiveKey = key
-                    image.archiveDigest = Data(SHA256.hash(data:evidence))
-                }
-            }
+                evidence = proof?.bytes
+                image.archiveKey = proof?.key
+                image.archiveDigest = proof?.digest
+            } else {proof = nil}
         }
         guard !families.isEmpty || evidence != nil else {return nil}
         let data = try encoder.encode(image)
@@ -555,7 +561,7 @@ extension FolderScanner {
         return PreviewResume(archiveEvidence:evidence,data:data,digest:Data(SHA256.hash(data:data)))
     }
 
-    public func previewSeed(_ cache:PreviewResume, manifest:String, ledger:Ledger, url:URL, provider:Provider,
+    public func previewSeed(_ cache:PreviewResume, proof:inout PreviewArchiveProof?, manifest:String, ledger:Ledger, url:URL, provider:Provider,
                             archive:URL?,quotaExpiry:Date?, sample:inout CodexSessionQuota?, bytes:inout Int) throws {
         guard previous.provider == nil, provider == .codex || provider == .claude,
               cache.data.count <= 6 * 1024 * 1024, Data(SHA256.hash(data:cache.data)) == cache.digest,
@@ -586,10 +592,11 @@ extension FolderScanner {
             try seed.restore(family,available:available,reader:reader,ledger:ledger,provider:provider)
         }
         if provider == .codex,let bytes = cache.archiveEvidence,bytes.count <= 6 * 1024 * 1024,
-           image.archiveKey == Self.previewDigest(reader.files.filter(\.compressed)),
-           image.archiveDigest == Data(SHA256.hash(data:bytes)),
+           let key = image.archiveKey, key == Self.previewDigest(reader.files.filter(\.compressed)),
+           let digest = image.archiveDigest, digest == Data(SHA256.hash(data:bytes)),
            let roots = try? PropertyListDecoder().decode([LegacyRoot].self,from:bytes) {
             try seed.restoreRoots(roots,available:available,reader:reader)
+            proof = PreviewArchiveProof(key:key,digest:digest,bytes:bytes)
         }
         // Keep idlePartial nil. The native scanner must re-enumerate, compare
         // stamps and rebuild the live parent graph before using this seed.

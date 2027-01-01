@@ -1188,6 +1188,9 @@ final class RefreshSignals {
     let updates:AsyncStream<Void>
     private let continuation:AsyncStream<Void>.Continuation
     func logChanged() {continuation.yield(())}
+    var finishUpdates:@Sendable () -> Void {
+        { [continuation] in continuation.finish() }
+    }
     private var timer:DispatchSourceTimer?
     private var changes:LocalChanges?
     private var observers = [(NotificationCenter,NSObjectProtocol)]()

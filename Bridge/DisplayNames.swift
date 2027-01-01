@@ -172,7 +172,12 @@ struct CodexRoleFile {
     var origin:Origin
     var verifiedParent=false
     var workerName:String?
-    var claims=[String:Claim]()
+    // Appending to a cursor keeps its identity. Reopening a replaced file
+    // gets a fresh one, even when its header names the same session.
+    fileprivate final class Marker {}
+    fileprivate let source=Marker()
+    fileprivate var revision=Marker()
+    var claims=[String:Claim]() {didSet {revision=Marker()}}
 
     private static func valid(_ id:String)->Bool {
         id.utf8.count<=256 && !id.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
@@ -325,6 +330,7 @@ public final class DisplayNames {
     private var codexTitles=CodexTitles()
     public func setTurnCapture(_ enabled:Bool,titles:Bool=false,whileAllowed:@escaping ()->Bool = {true}) {
         codexTitles=CodexTitles()
+        roleSources.removeAll()
         turnIndex=enabled ? TurnIndex(allowed:whileAllowed):nil
         turnIndex?.capturesTitles=titles
     }
@@ -415,17 +421,47 @@ public final class DisplayNames {
         let root:String?
     }
     private var roles=[String:Role]()
+    private var roleSources=[ObjectIdentifier:CodexRoleFile]()
     public func clearRoles() {
         codexTitles=CodexTitles()
+        roleSources.removeAll()
         changedCalls.formUnion(roles.keys)
         roles.removeAll()
     }
+    // The prior value shares the scanner's copy-on-write dictionaries.
+    // Only inspect changed files. A deletion, a changed ancestor, a disputed
+    // old claim or a large batch must use the complete resolver below.
+    private func appendedRoleKeys(_ files:[CodexRoleFile])->Set<String>? {
+        guard !files.isEmpty,files.count == roleSources.count,changedCalls.count<=16 else {return nil}
+        // A previously unmeasured claim may now have a matching call.
+        var keys=changedCalls
+        for file in files {
+            guard let prior=roleSources[ObjectIdentifier(file.source)],prior.origin==file.origin else {return nil}
+            if prior.revision === file.revision {continue}
+            var matched=0
+            for (key,claim) in file.claims {
+                if let old=prior.claims[key] {
+                    guard old==claim else {return nil}
+                    matched+=1
+                } else {
+                    keys.insert(key)
+                    guard keys.count<=16 else {return nil}
+                }
+            }
+            guard matched==prior.claims.count else {return nil}
+        }
+        return keys
+    }
     func updateRoles(_ files:[CodexRoleFile]) {
         var origins=[String:CodexRoleFile.Origin]()
+        var sources=[ObjectIdentifier:CodexRoleFile]()
         for file in files {
+            sources[ObjectIdentifier(file.source)]=file
             if let prior=origins[file.session],prior != file.origin {origins[file.session] = .unknown}
             else {origins[file.session]=file.origin}
         }
+        let keys=sources.count==files.count ? appendedRoleKeys(files):nil
+        roleSources=sources.count==files.count ? sources:[:]
         if turnIndex?.capturesTitles==true {
             let invalid=Set(files.compactMap{$0.identifiesSession ? nil:$0.session})
             codexTitles.sessions=Set(origins.keys).subtracting(invalid)
@@ -454,14 +490,31 @@ public final class DisplayNames {
         for file in files {
             guard let origin=origins[file.session],origin != .unknown,origin != .userRoot else {continue}
             let root=rootAlias(origin)
-            for (key,claim) in file.claims where calls[key] != nil {
+            func include(_ key:String,_ claim:CodexRoleFile.Claim) {
+                guard calls[key] != nil else {return}
                 let role=Role(owner:file.session,worker:origin != .main,at:claim.at,total:claim.total,root:root)
                 if !claim.valid || (result[key] != nil && result[key] != role) {
                     disputed.insert(key)
                 } else {result[key]=role}
             }
+            if let keys {
+                // Check every copy for the affected IDs, including witnesses
+                // in files that did not change during this scan.
+                for key in keys {
+                    if let claim=file.claims[key] {include(key,claim)}
+                }
+            } else {
+                for (key,claim) in file.claims {include(key,claim)}
+            }
         }
         for key in disputed {result[key]=nil}
+        if let keys {
+            for key in keys where roles[key] != result[key] {
+                roles[key]=result[key]
+                changedCalls.insert(key)
+            }
+            return
+        }
         for (key,old) in roles where result[key] != old {changedCalls.insert(key)}
         for key in result.keys where roles[key]==nil {changedCalls.insert(key)}
         roles=result
